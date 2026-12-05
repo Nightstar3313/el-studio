@@ -1,0 +1,20 @@
+{
+  "name": "el-studio",
+  "version": "1.0.0",
+  "description": "EL STUDIO - Konversi & Upload Audio ke Roblox",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "axios": "^1.22.0",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "form-data": "^4.0.6",
+    "multer": "^2.5.0"
+  }
+}

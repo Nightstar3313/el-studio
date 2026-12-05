@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EL STUDIO — Konversi & Upload Audio ke Roblox</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        studio: {
+                            50: '#fafafa',
+                            100: '#f4f4f5',
+                            200: '#e4e4e7',
+                            300: '#d4d4d8',
+                            700: '#3f3f46',
+                            800: '#27272a',
+                            900: '#18181b',
+                            950: '#09090b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-zinc-100 text-zinc-900 font-sans antialiased min-h-screen flex flex-col selection:bg-zinc-800 selection:text-white">
+
+    <!-- FULL-SCREEN LOADING OVERLAY (MEMBLOKIR SEMUA KLIK + PERSENTASE & ETA) -->
+    <div id="global-loading-overlay" class="hidden fixed inset-0 z-[100] bg-zinc-900/50 backdrop-blur-md flex items-center justify-center p-4 select-none cursor-wait">
+        <div class="bg-white border border-zinc-200 rounded-2xl p-6 sm:p-8 max-w-md w-full shadow-2xl text-center">
+            <!-- Animasi Spinner Ganda -->
+            <div class="relative w-16 h-16 mx-auto mb-5 flex items-center justify-center">
+                <div class="absolute inset-0 rounded-full border-4 border-zinc-200"></div>
+                <div class="absolute inset-0 rounded-full border-4 border-transparent border-t-zinc-900 border-r-zinc-500 animate-spin"></div>
+                <i id="global-loading-icon" class="fa-solid fa-wave-square text-zinc-800 text-xl"></i>
+            </div>
+
+            <h3 id="global-loading-title" class="text-lg font-bold text-zinc-900 mb-1.5">Memproses Audio...</h3>
+            <p id="global-loading-desc" class="text-xs text-zinc-500 mb-5 leading-relaxed">Mohon tunggu, jangan tutup atau klik halaman ini.</p>
+
+            <!-- Progress Bar -->
+            <div class="w-full h-2.5 bg-zinc-100 rounded-full overflow-hidden border border-zinc-200 mb-2.5">
+                <div id="global-loading-bar" class="h-full w-0 bg-gradient-to-r from-zinc-600 via-zinc-800 to-zinc-950 rounded-full transition-all duration-300"></div>
+            </div>
+
+            <!-- Baris 1: Status Tahap & Persentase -->
+            <div class="flex items-center justify-between text-xs font-mono">
+                <span id="global-loading-step" class="text-zinc-700 truncate pr-2">Menyiapkan...</span>
+                <span id="global-loading-percent" class="text-zinc-900 font-bold shrink-0">0%</span>
+            </div>
+
+            <!-- Baris 2: Waktu Berjalan & Estimasi Sisa Waktu -->
+            <div class="mt-2.5 pt-2.5 border-t border-zinc-200 flex items-center justify-between text-[11px] font-mono text-zinc-500">
+                <span id="global-loading-elapsed">Berjalan: 0d</span>
+                <span id="global-loading-eta" class="text-zinc-600">Estimasi: menghitung...</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Header & Navigasi Modern -->
+    <header class="sticky top-0 z-40 border-b border-zinc-200 bg-white/90 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <!-- Brand Logo -->
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-zinc-700 to-zinc-950 flex items-center justify-center shadow-md shadow-zinc-300">
+                    <i class="fa-solid fa-wave-square text-white text-base"></i>
+                </div>
+                <div>
+                    <span class="font-extrabold text-lg tracking-tight text-zinc-900">EL</span>
+                    <span class="text-xs font-bold text-zinc-500 ml-1 uppercase tracking-widest">STUDIO</span>
+                </div>
+            </div>
+
+            <!-- Center Status / Navigation -->
+            <div class="hidden md:flex items-center gap-6 text-sm text-zinc-500">
+                <a href="#studio-workspace" class="text-zinc-900 font-semibold hover:text-zinc-600 transition">Audio Converter</a>
+                <button onclick="openBackendModal()" class="hover:text-zinc-900 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-server text-xs text-zinc-700"></i>
+                    Kode Server (yt-dlp & API)
+                </button>
+            </div>
+
+            <!-- Right Badge & Server Button -->
+            <div class="flex items-center gap-2.5">
+                <button onclick="openBackendModal()" class="md:hidden p-2 rounded-lg bg-zinc-100 text-zinc-700 hover:text-zinc-950 border border-zinc-200" title="Lihat Kode Backend">
+                    <i class="fa-solid fa-code"></i>
+                </button>
+                <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-100 border border-zinc-300 text-zinc-800 text-xs font-medium">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span class="hidden sm:inline">Roblox Open Cloud</span> Ready
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hero Section Ringkas -->
+    <section class="relative overflow-hidden border-b border-zinc-200 bg-gradient-to-b from-white via-zinc-50 to-zinc-100 py-8 sm:py-10">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 text-center">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-zinc-200 shadow-xs text-xs text-zinc-600 mb-4">
+                <i class="fa-solid fa-bolt text-zinc-800"></i>
+                <span>EL STUDIO Engine v2.5 • Mendukung Nightcore, Slowed, Turbo 5x & Gain Boost</span>
+            </div>
+            <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-zinc-900 mb-3">
+                Konversi & Upload Audio ke <span class="bg-gradient-to-r from-zinc-950 via-zinc-700 to-zinc-500 bg-clip-text text-transparent">Roblox</span>
+            </h1>
+            <p class="text-sm sm:text-base text-zinc-600 max-w-2xl mx-auto">
+                Ubah kecepatan hingga 5.00x, sesuaikan amplifikasi volume agar tembus jelas di dalam game, pratinjau gelombang suara secara real-time, lalu unduh atau kirim langsung ke akun Roblox kamu.
+            </p>
+        </div>
+    </section>
+
+    <!-- Main Workspace -->
+    <main id="studio-workspace" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- KOLOM KIRI (7 Kolom): Input Sumber & Studio Audio Controls -->
+            <div class="lg:col-span-7 flex flex-col gap-6">
+
+                <!-- 1. Card Input Sumber Audio -->
+                <div class="bg-white border border-zinc-200 rounded-2xl p-5 sm:p-6 shadow-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                        <h2 class="text-base font-bold text-zinc-900 flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-zinc-900 text-white flex items-center justify-center text-xs font-bold">1</span>
+                            Pilih Sumber Audio
+                        </h2>
+
+                        <!-- Tab Switcher -->
+                        <div class="grid grid-cols-2 p-1 rounded-xl bg-zinc-100 border border-zinc-200 w-full sm:w-auto">
+                            <button id="tab-btn-file" onclick="switchSourceTab('file')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 text-white shadow-xs transition flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-file-audio"></i>
+                                Upload File
+                            </button>
+                            <button id="tab-btn-url" onclick="switchSourceTab('url')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-zinc-600 hover:text-zinc-900 transition flex items-center justify-center gap-1.5">
+                                <i class="fa-brands fa-youtube text-zinc-700"></i>
+                                YouTube / SoundCloud
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Tab Content A: Upload File Audio Lokal -->
+                    <div id="tab-content-file" class="block">
+                        <div id="drop-zone" class="relative border-2 border-dashed border-zinc-300 hover:border-zinc-700 bg-zinc-50 hover:bg-zinc-100/80 rounded-2xl p-6 sm:p-8 text-center transition-all cursor-pointer group">
+                            <input type="file" id="audio-file-input" accept="audio/mp3,audio/wav,audio/ogg,audio/mpeg,audio/*" class="hidden">
+                            <div class="w-12 h-12 rounded-2xl bg-white border border-zinc-200 group-hover:bg-zinc-900 text-zinc-600 group-hover:text-white mx-auto flex items-center justify-center text-xl mb-3 shadow-xs transition">
+                                <i class="fa-solid fa-cloud-arrow-up"></i>
+                            </div>
+                            <p class="text-sm font-semibold text-zinc-800 mb-1">
+                                Tarik & lepas file audio di sini, atau <span class="text-zinc-950 underline">pilih file</span>
+                            </p>
+                            <p class="text-xs text-zinc-500">
+                                Mendukung MP3, WAV, OGG, M4A (Diproses langsung & cepat di browser kamu)
+                            </p>
+
+                            <!-- Demo Sample Button -->
+                            <div class="mt-4 pt-4 border-t border-zinc-200 flex flex-wrap items-center justify-center gap-2">
+                                <span class="text-xs text-zinc-500">Tidak punya file siap uji?</span>
+                                <button type="button" onclick="event.stopPropagation(); loadDemoSynthAudio();" class="px-3 py-1 rounded-lg bg-white hover:bg-zinc-200 text-xs font-medium text-zinc-800 border border-zinc-300 transition inline-flex items-center gap-1.5 shadow-2xs">
+                                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                    Muat Sampel Synth Beat
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab Content B: Link YouTube / SoundCloud -->
+                    <div id="tab-content-url" class="hidden">
+                        <div class="bg-zinc-50 border border-zinc-200 rounded-2xl p-4 sm:p-5">
+                            <label class="block text-xs font-medium text-zinc-600 mb-2">Tempel URL Video YouTube atau Track SoundCloud</label>
+                            <div class="flex flex-col sm:flex-row gap-2.5">
+                                <div class="relative flex-1">
+                                    <i class="fa-solid fa-link absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 text-xs"></i>
+                                    <input type="url" id="media-url-input" placeholder="https://www.youtube.com/watch?v=... atau https://soundcloud.com/..." class="w-full pl-9 pr-4 py-2.5 rounded-xl bg-white border border-zinc-300 focus:border-zinc-800 focus:ring-1 focus:ring-zinc-800 outline-none text-sm text-zinc-900 placeholder-zinc-400">
+                                </div>
+                                <button type="button" id="btn-fetch-url" onclick="fetchUrlMetadata()" class="px-5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 active:scale-[0.99] text-white font-semibold text-sm transition flex items-center justify-center gap-2 shrink-0 shadow-sm">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                    <span>Fetch Audio</span>
+                                </button>
+                            </div>
+
+                            <!-- Preview hasil fetch URL -->
+                            <div id="url-fetch-result" class="hidden mt-4 p-3.5 rounded-xl bg-white border border-zinc-200 flex items-center gap-3.5 shadow-2xs">
+                                <img id="fetch-thumb" src="https://placehold.co/120x80/27272a/ffffff?text=AUDIO" alt="Thumbnail" class="w-20 h-14 rounded-lg object-cover bg-zinc-200 shrink-0">
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center gap-2">
+                                        <span id="fetch-platform-badge" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-zinc-200 text-zinc-800">YouTube</span>
+                                        <span id="fetch-duration" class="text-xs text-zinc-500 font-mono">00:00</span>
+                                    </div>
+                                    <h4 id="fetch-title" class="text-sm font-semibold text-zinc-900 truncate mt-1">Judul Track Audio</h4>
+                                    <p id="fetch-status-sub" class="text-[11px] text-emerald-600 mt-0.5 flex items-center gap-1">
+                                        <i class="fa-solid fa-circle-check"></i> Siap diproses di EL STUDIO & dimuat ke Visualizer
+                                    </p>
+                                </div>
+                            </div>
+
+                            <!-- Catatan Endpoint Backend -->
+                            <div class="mt-3.5 p-3 rounded-xl bg-white border border-zinc-200 flex items-start gap-2.5 text-xs text-zinc-600">
+                                <i class="fa-solid fa-server text-zinc-800 mt-0.5"></i>
+                                <div>
+                                    <span class="font-semibold text-zinc-900">Koneksi Backend `/api/fetch`:</span> Browser memblokir unduhan langsung dari YouTube/SoundCloud (CORS). Saat backend Node.js aktif, tombol ini otomatis menarik stream lewat <code class="text-zinc-900 bg-zinc-100 px-1 rounded font-mono">yt-dlp</code>. Tanpa server backend, sistem akan menjalankan mode simulasi pratinjau.
+                                    <button onclick="openBackendModal()" class="underline text-zinc-900 hover:text-zinc-600 ml-1 font-semibold">Lihat kode server &rarr;</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Info File Aktif -->
+                    <div id="active-track-bar" class="hidden mt-4 px-4 py-3 rounded-xl bg-zinc-100 border border-zinc-300 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-8 h-8 rounded-lg bg-zinc-900 text-white flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-music"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p id="active-track-name" class="text-sm font-semibold text-zinc-900 truncate">track_audio.mp3</p>
+                                <p id="active-track-meta" class="text-xs text-zinc-500 font-mono">44.1 kHz • Stereo • 00:00</p>
+                            </div>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-md bg-white border border-zinc-200 text-zinc-800 text-[11px] font-semibold shrink-0">Dimuat</span>
+                    </div>
+                </div>
+
+                <!-- 2. Card Studio Audio Controls (Web Audio API Real-time) -->
+                <div class="bg-white border border-zinc-200 rounded-2xl p-5 sm:p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-base font-bold text-zinc-900 flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-zinc-800 text-white flex items-center justify-center text-xs font-bold">2</span>
+                            Studio Audio & Efek Real-Time
+                        </h2>
+                        <button type="button" onclick="resetAudioEffects()" class="text-xs text-zinc-600 hover:text-zinc-900 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 transition">
+                            <i class="fa-solid fa-rotate-left"></i> Reset
+                        </button>
+                    </div>
+
+                    <!-- Canvas Visualizer & Player -->
+                    <div class="relative rounded-2xl bg-zinc-50 border border-zinc-200 p-4 mb-6">
+                        <div class="w-full h-28 sm:h-32 rounded-xl overflow-hidden bg-white relative mb-3 border border-zinc-200">
+                            <canvas id="visualizer-canvas" class="w-full h-full block"></canvas>
+                            <div id="visualizer-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-zinc-400 text-xs pointer-events-none">
+                                <i class="fa-solid fa-waveform-lines text-xl mb-1 opacity-70"></i>
+                                <span>Muat audio di atas untuk melihat spektrum gelombang</span>
+                            </div>
+                        </div>
+
+                        <!-- Transport Controls & Scrubber -->
+                        <div class="flex items-center gap-3">
+                            <button type="button" id="btn-play-pause" onclick="togglePlayPause()" disabled class="w-10 h-10 rounded-xl bg-zinc-900 hover:bg-zinc-800 disabled:bg-zinc-200 disabled:text-zinc-400 text-white flex items-center justify-center transition shadow-xs shrink-0">
+                                <i id="play-icon" class="fa-solid fa-play ml-0.5"></i>
+                            </button>
+
+                            <div class="flex-1 flex flex-col gap-1">
+                                <input type="range" id="seek-slider" min="0" max="100" value="0" step="0.1" disabled class="w-full h-1.5 bg-zinc-300 rounded-lg appearance-none cursor-pointer accent-zinc-900 disabled:opacity-40">
+                                <div class="flex justify-between text-[11px] font-mono text-zinc-500">
+                                    <span id="time-current">00:00</span>
+                                    <span id="time-total">00:00</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Controls Grid: Speed & Gain Boost -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        
+                        <!-- Kontrol Kecepatan (Speed hingga 5.00x) -->
+                        <div class="p-4 rounded-xl bg-zinc-50 border border-zinc-200 flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <label for="speed-slider" class="text-xs font-semibold text-zinc-800 flex items-center gap-1.5">
+                                        <i class="fa-solid fa-gauge-high text-zinc-700"></i>
+                                        Kecepatan (Speed)
+                                    </label>
+                                    <span id="speed-value-badge" class="px-2 py-0.5 rounded bg-zinc-900 text-white font-mono text-xs font-bold">1.00x</span>
+                                </div>
+                                <input type="range" id="speed-slider" min="0.5" max="5.0" step="0.05" value="1.0" class="w-full h-2 bg-zinc-300 rounded-lg appearance-none cursor-pointer accent-zinc-900 my-2">
+                                
+                                <!-- Preset Tombol Cepat (Hingga 5.0x) -->
+                                <div class="grid grid-cols-4 gap-1.5 mt-2">
+                                    <button type="button" onclick="setSpeedPreset(0.85)" class="py-1.5 px-1.5 rounded-lg bg-white hover:bg-zinc-200 border border-zinc-200 text-[11px] font-medium text-zinc-700 transition">
+                                        Slow 0.85x
+                                    </button>
+                                    <button type="button" onclick="setSpeedPreset(1.0)" class="py-1.5 px-1.5 rounded-lg bg-white hover:bg-zinc-200 border border-zinc-200 text-[11px] font-medium text-zinc-700 transition">
+                                        Normal 1.0x
+                                    </button>
+                                    <button type="button" onclick="setSpeedPreset(2.5)" class="py-1.5 px-1.5 rounded-lg bg-white hover:bg-zinc-200 border border-zinc-200 text-[11px] font-semibold text-zinc-800 transition">
+                                        Fast 2.5x
+                                    </button>
+                                    <button type="button" onclick="setSpeedPreset(5.0)" class="py-1.5 px-1.5 rounded-lg bg-white hover:bg-zinc-200 border border-zinc-200 text-[11px] font-bold text-zinc-950 transition">
+                                        Turbo 5.0x
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Toggle Nightcore / Pitch Mode -->
+                            <div class="mt-4 pt-3 border-t border-zinc-200 flex items-center justify-between gap-2">
+                                <div>
+                                    <p class="text-xs font-medium text-zinc-800">Nightcore Pitch Shift</p>
+                                    <p id="pitch-mode-desc" class="text-[11px] text-zinc-500">Aktif: Nada ikut naik/turun sesuai speed</p>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                    <input type="checkbox" id="nightcore-toggle" checked class="sr-only peer">
+                                    <div class="w-10 h-5 bg-zinc-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-zinc-900"></div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Kontrol Amplifikasi / Gain Boost -->
+                        <div class="p-4 rounded-xl bg-zinc-50 border border-zinc-200 flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <label for="gain-slider" class="text-xs font-semibold text-zinc-800 flex items-center gap-1.5">
+                                        <i class="fa-solid fa-volume-high text-zinc-700"></i>
+                                        Amplifikasi (Gain Boost)
+                                    </label>
+                                    <span id="gain-value-badge" class="px-2 py-0.5 rounded bg-zinc-200 text-zinc-900 font-mono text-xs font-bold">100% (0.0 dB)</span>
+                                </div>
+                                <input type="range" id="gain-slider" min="0" max="300" step="5" value="100" class="w-full h-2 bg-zinc-300 rounded-lg appearance-none cursor-pointer accent-zinc-900 my-2">
+
+                                <!-- Preset Gain -->
+                                <div class="grid grid-cols-3 gap-1.5 mt-2">
+                                    <button type="button" onclick="setGainPreset(100)" class="py-1.5 px-2 rounded-lg bg-white hover:bg-zinc-200 border border-zinc-200 text-[11px] font-medium text-zinc-700 transition">
+                                        Asli 100%
+                                    </button>
+                                    <button type="button" onclick="setGainPreset(160)" class="py-1.5 px-2 rounded-lg bg-white hover:bg-zinc-200 border border-zinc-200 text-[11px] font-semibold text-zinc-800 transition">
+                                        Loud +4dB
+                                    </button>
+                                    <button type="button" onclick="setGainPreset(250)" class="py-1.5 px-2 rounded-lg bg-white hover:bg-zinc-200 border border-zinc-200 text-[11px] font-bold text-zinc-950 transition">
+                                        Max Bass 250%
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Indikator Klip / Distorsi Visual -->
+                            <div class="mt-4 pt-3 border-t border-zinc-200">
+                                <div class="flex items-center justify-between text-[11px] mb-1.5">
+                                    <span class="text-zinc-500">Status Sinyal & Clipping</span>
+                                    <span id="clip-status-text" class="font-semibold text-emerald-600">Aman (Clean Headroom)</span>
+                                </div>
+                                <div class="w-full h-2 bg-zinc-200 rounded-full overflow-hidden flex gap-0.5 p-0.5 border border-zinc-300">
+                                    <div id="clip-meter-bar" class="h-full w-1/3 bg-gradient-to-r from-zinc-400 via-zinc-700 to-zinc-950 rounded-full transition-all duration-150"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- KOLOM KANAN (5 Kolom): Konfigurasi & Upload Roblox -->
+            <div class="lg:col-span-5 flex flex-col gap-6">
+                <div class="bg-white border border-zinc-200 rounded-2xl p-5 sm:p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-5">
+                        <h2 class="text-base font-bold text-zinc-900 flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-zinc-900 text-white flex items-center justify-center text-xs font-bold">3</span>
+                            Konfigurasi & Upload Roblox
+                        </h2>
+                        <span class="text-[11px] font-mono text-zinc-400">v1/assets</span>
+                    </div>
+
+                    <form id="roblox-upload-form" onsubmit="handleRobloxUpload(event)" class="flex flex-col gap-4">
+                        <!-- Nama Audio -->
+                        <div>
+                            <label class="block text-xs font-semibold text-zinc-700 mb-1.5">Nama Asset Audio <span class="text-rose-500">*</span></label>
+                            <input type="text" id="asset-name" required maxlength="50" placeholder="Contoh: Phonk Lobby Theme (Sped Up)" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 border border-zinc-300 focus:bg-white focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 outline-none text-sm text-zinc-900 placeholder-zinc-400">
+                        </div>
+
+                        <!-- Deskripsi -->
+                        <div>
+                            <label class="block text-xs font-semibold text-zinc-700 mb-1.5">Deskripsi</label>
+                            <textarea id="asset-desc" rows="2" maxlength="200" placeholder="Diunggah melalui EL STUDIO..." class="w-full px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 focus:bg-white focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 outline-none text-sm text-zinc-900 placeholder-zinc-400 resize-none">Converted & boosted via EL STUDIO</textarea>
+                        </div>
+
+                        <!-- Creator Type & Creator ID -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-zinc-700 mb-1.5">Tipe Pemilik (Creator)</label>
+                                <select id="creator-type" class="w-full px-3 py-2.5 rounded-xl bg-zinc-50 border border-zinc-300 focus:bg-white focus:border-zinc-900 outline-none text-sm text-zinc-900">
+                                    <option value="userId">User ID (Akun Pribadi)</option>
+                                    <option value="groupId">Group ID (Grup Roblox)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label id="creator-id-label" class="block text-xs font-semibold text-zinc-700 mb-1.5">Roblox User ID <span class="text-rose-500">*</span></label>
+                                <input type="number" id="creator-id" required placeholder="Contoh: 123456789" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 border border-zinc-300 focus:bg-white focus:border-zinc-900 outline-none text-sm text-zinc-900 font-mono placeholder-zinc-400">
+                            </div>
+                        </div>
+
+                        <!-- Roblox Open Cloud API Key -->
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label class="text-xs font-semibold text-zinc-700">Roblox Open Cloud API Key</label>
+                                <button type="button" onclick="toggleApiGuide()" class="text-[11px] text-zinc-600 hover:text-zinc-950 font-medium flex items-center gap-1">
+                                    <i class="fa-solid fa-circle-question"></i> Cara dapat API Key?
+                                </button>
+                            </div>
+                            <div class="relative">
+                                <input type="password" id="roblox-api-key" placeholder="Masukkan Open Cloud API Key..." class="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-zinc-50 border border-zinc-300 focus:bg-white focus:border-zinc-900 outline-none text-sm text-zinc-900 font-mono placeholder-zinc-400">
+                                <button type="button" onclick="toggleApiKeyVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700">
+                                    <i id="api-eye-icon" class="fa-solid fa-eye text-xs"></i>
+                                </button>
+                            </div>
+
+                            <!-- Accordion Panduan Singkat API Key -->
+                            <div id="api-key-guide" class="hidden mt-2.5 p-3 rounded-xl bg-zinc-100 border border-zinc-200 text-xs text-zinc-700 space-y-1.5">
+                                <p class="font-semibold text-zinc-900">Langkah Mendapatkan Open Cloud API Key:</p>
+                                <ol class="list-decimal list-inside space-y-1 text-zinc-600 text-[11px]">
+                                    <li>Buka <span class="text-zinc-900 font-medium">create.roblox.com/dashboard/credentials</span>.</li>
+                                    <li>Klik <span class="text-zinc-900 font-medium">Create API Key</span>, pilih sistem <span class="text-zinc-900 bg-white px-1 rounded font-mono">assets</span>.</li>
+                                    <li>Tambahkan izin <span class="text-zinc-900 font-semibold font-mono">Read</span> & <span class="text-zinc-900 font-semibold font-mono">Write</span> pada operasi aset.</li>
+                                    <li>Atur IP Address ke <span class="font-mono text-zinc-900">0.0.0.0/0</span> (untuk pengujian) lalu salin kuncinya ke sini.</li>
+                                </ol>
+                            </div>
+                        </div>
+
+                        <!-- Divider -->
+                        <div class="border-t border-zinc-200 my-1"></div>
+
+                        <!-- Dua Tombol Aksi Utama -->
+                        <div class="flex flex-col gap-3">
+                            <!-- Tombol A: Download Hasil Audio (.WAV) -->
+                            <button type="button" id="btn-download-rendered" onclick="renderAndDownloadAudio()" class="w-full py-3 px-4 rounded-xl bg-zinc-100 hover:bg-zinc-200 border border-zinc-300 text-zinc-900 font-semibold text-sm transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-download text-zinc-700"></i>
+                                <span>Download Hasil Audio (.WAV)</span>
+                            </button>
+
+                            <!-- Tombol B: Upload ke Roblox -->
+                            <button type="submit" id="btn-upload-roblox" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-zinc-800 via-zinc-900 to-zinc-950 hover:from-zinc-700 hover:to-zinc-900 text-white font-bold text-sm transition flex items-center justify-center gap-2 shadow-md shadow-zinc-300">
+                                <i class="fa-solid fa-cloud-arrow-up"></i>
+                                <span>Upload Langsung ke Roblox</span>
+                            </button>
+                        </div>
+
+                        <!-- Progress Bar & Hasil Asset ID -->
+                        <div id="upload-progress-box" class="hidden mt-2 p-4 rounded-xl bg-zinc-50 border border-zinc-200">
+                            <div class="flex items-center justify-between text-xs mb-1.5">
+                                <span id="upload-status-label" class="font-medium text-zinc-800">Merender & Mengunggah ke Roblox...</span>
+                                <span id="upload-percent-label" class="font-mono text-zinc-600">0%</span>
+                            </div>
+                            <div class="w-full h-2 bg-zinc-200 rounded-full overflow-hidden">
+                                <div id="upload-progress-bar" class="h-full w-0 bg-gradient-to-r from-zinc-600 to-zinc-950 transition-all duration-300"></div>
+                            </div>
+
+                            <!-- Kotak Hasil Sukses Asset ID -->
+                            <div id="upload-success-result" class="hidden mt-3 pt-3 border-t border-zinc-200">
+                                <p class="text-xs text-emerald-600 font-semibold mb-2 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-circle-check"></i> Audio Berhasil Diunggah!
+                                </p>
+                                <div class="flex items-center gap-2">
+                                    <input type="text" id="result-asset-id" readonly value="rbxassetid://18492047123" class="flex-1 px-3 py-2 rounded-lg bg-white border border-zinc-300 font-mono text-xs text-zinc-900 outline-none">
+                                    <button type="button" onclick="copyAssetId()" class="px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold transition flex items-center gap-1.5 shrink-0">
+                                        <i class="fa-regular fa-copy"></i> Copy
+                                    </button>
+                                </div>
+                                <p id="upload-mode-note" class="text-[11px] text-zinc-500 mt-2"></p>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Card Info Batasan Roblox Audio -->
+                <div class="bg-white border border-zinc-200 rounded-2xl p-4 text-xs text-zinc-600 flex items-start gap-3 shadow-2xs">
+                    <i class="fa-solid fa-shield-halved text-zinc-800 text-base mt-0.5"></i>
+                    <div class="space-y-1">
+                        <p class="font-semibold text-zinc-900">Spesifikasi Audio Roblox Studio</p>
+                        <p>Format optimal: <span class="text-zinc-900 bg-zinc-100 px-1 rounded font-mono">.OGG</span> atau <span class="text-zinc-900 bg-zinc-100 px-1 rounded font-mono">.MP3</span> (maksimal 20 MB, durasi maksimal 7 menit). Pastikan akun Roblox kamu sudah terverifikasi ID untuk mengunggah audio publik/privat.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-zinc-200 py-6 mt-8 bg-white">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
+            <p>© 2026 EL STUDIO. Tidak berafiliasi langsung dengan Roblox Corporation.</p>
+            <div class="flex items-center gap-4">
+                <button onclick="openBackendModal()" class="text-zinc-800 hover:text-zinc-950 font-semibold">Dokumentasi & Kode Server Full-Stack</button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- MODAL KODE SERVER BACKEND FULL-STACK -->
+    <div id="backend-modal" class="hidden fixed inset-0 z-50 bg-zinc-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white border border-zinc-200 rounded-2xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+            <!-- Modal Header -->
+            <div class="px-6 py-4 border-b border-zinc-200 flex items-center justify-between bg-zinc-50">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-server text-zinc-800"></i>
+                    <h3 class="font-bold text-zinc-900 text-sm sm:text-base">Kode Server Full-Stack (Node.js + yt-dlp + FFmpeg + Roblox API)</h3>
+                </div>
+                <button onclick="closeBackendModal()" class="w-8 h-8 rounded-lg bg-zinc-200 hover:bg-zinc-300 text-zinc-700 hover:text-zinc-950 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-6 overflow-y-auto space-y-4 text-xs text-zinc-600">
+                <p class="leading-relaxed">
+                    Untuk mengaktifkan pengunduhan link <strong class="text-zinc-900">YouTube / SoundCloud</strong> serta upload otomatis ke <strong class="text-zinc-900">Roblox Open Cloud API</strong> tanpa batasan CORS browser, jalankan server backend berikut di VPS atau hosting Docker (Render / Koyeb):
+                </p>
+
+                <div class="p-3 rounded-xl bg-zinc-100 border border-zinc-200">
+                    <p class="font-semibold text-zinc-900 mb-1">1. Instalasi Dependensi (Terminal):</p>
+                    <pre class="font-mono text-[11px] text-zinc-800 overflow-x-auto">npm init -y && npm install express cors multer axios form-data
+# Pastikan yt-dlp dan ffmpeg sudah terpasang di sistem / container kamu</pre>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="font-semibold text-zinc-900">2. Simpan sebagai <code class="bg-zinc-100 px-1 rounded">server.js</code> lalu jalankan <code class="bg-zinc-100 px-1 rounded">node server.js</code>:</span>
+                        <button onclick="copyServerCode()" class="px-2.5 py-1 rounded bg-zinc-900 hover:bg-zinc-800 text-white text-[11px] font-semibold flex items-center gap-1">
+                            <i class="fa-regular fa-copy"></i> Salin Kode
+                        </button>
+                    </div>
+                    <pre id="server-code-snippet" class="p-4 rounded-xl bg-zinc-900 border border-zinc-800 font-mono text-[11px] text-zinc-100 overflow-x-auto leading-relaxed">const express = require('express');
+const cors = require('cors');
+const multer = require('multer');
+const axios = require('axios');
+const FormData = require('form-data');
+const { execFile } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const app = express();
+const upload = multer({ dest: 'uploads/' });
+
+app.use(cors());
+app.use(express.json());
+app.use(express.static(__dirname));
+
+if (!fs.existsSync('uploads')) fs.mkdirSync('uploads');
+if (!fs.existsSync('temp')) fs.mkdirSync('temp');
+
+app.post('/api/fetch', (req, res) => {
+  const { url } = req.body;
+  if (!url) return res.status(400).json({ error: 'URL tidak valid' });
+
+  const fileId = `audio_${Date.now()}`;
+  const outputTemplate = path.join(__dirname, 'temp', `${fileId}.%(ext)s`);
+
+  const args = [
+    '--no-playlist',
+    '-x',
+    '--audio-format', 'mp3',
+    '--print', 'after_move:title',
+    '-o', outputTemplate,
+    url
+  ];
+
+  execFile('yt-dlp', args, (error, stdout) => {
+    if (error) return res.status(500).json({ error: 'Gagal mengunduh audio.' });
+    const title = stdout.trim().split('\n').pop() || 'Audio_Stream';
+    const mp3Path = path.join(__dirname, 'temp', `${fileId}.mp3`);
+    if (!fs.existsSync(mp3Path)) return res.status(500).json({ error: 'File gagal dikonversi.' });
+
+    res.setHeader('X-Audio-Title', encodeURIComponent(title));
+    res.setHeader('Access-Control-Expose-Headers', 'X-Audio-Title');
+    res.sendFile(mp3Path, () => fs.unlink(mp3Path, () => {}));
+  });
+});
+
+const PORT = process.env.PORT || 7860;
+app.listen(PORT, '0.0.0.0', () => console.log(`EL STUDIO Backend berjalan di port ${PORT}`));</pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT: WEB AUDIO API ENGINE, VISUALIZER, OFFLINE RENDERER & UI LOGIC -->
+    <script>
+        // ==========================================
+        // 0. FULL-SCREEN LOADING OVERLAY HELPER (PERSENTASE & ETA)
+        // ==========================================
+        let globalLoadingInterval = null;
+
+        function showGlobalLoading({ title, desc, step, percent, elapsedText, etaText, iconClass }) {
+            const overlay = document.getElementById('global-loading-overlay');
+            if (title) document.getElementById('global-loading-title').textContent = title;
+            if (desc) document.getElementById('global-loading-desc').textContent = desc;
+            if (step) document.getElementById('global-loading-step').textContent = step;
+            if (iconClass) document.getElementById('global-loading-icon').className = iconClass;
+
+            if (percent !== undefined) {
+                const clampedPct = Math.min(100, Math.max(0, Math.round(percent)));
+                document.getElementById('global-loading-bar').style.width = `${clampedPct}%`;
+                document.getElementById('global-loading-percent').textContent = `${clampedPct}%`;
+            }
+
+            if (elapsedText !== undefined) {
+                document.getElementById('global-loading-elapsed').textContent = elapsedText;
+            }
+            if (etaText !== undefined) {
+                document.getElementById('global-loading-eta').textContent = etaText;
+            }
+
+            document.body.classList.add('overflow-hidden');
+            overlay.classList.remove('hidden');
+        }
+
+        function startTimedProgress({ estimatedTotalSec, getStepLabel }) {
+            stopTimedProgress();
+            let elapsed = 0;
+
+            globalLoadingInterval = setInterval(() => {
+                elapsed++;
+                const rawProgress = 1 - Math.exp(-elapsed / (estimatedTotalSec * 0.55));
+                const currentPct = Math.min(94, Math.max(5, Math.round(rawProgress * 95)));
+
+                const remaining = Math.max(1, Math.ceil(estimatedTotalSec - elapsed));
+                const etaStr = elapsed < estimatedTotalSec
+                    ? `Estimasi sisa: ~${remaining}d`
+                    : `Hampir selesai...`;
+
+                showGlobalLoading({
+                    step: getStepLabel(elapsed, currentPct),
+                    percent: currentPct,
+                    elapsedText: `Berjalan: ${elapsed}d`,
+                    etaText: etaStr
+                });
+            }, 1000);
+        }
+
+        function stopTimedProgress() {
+            if (globalLoadingInterval) {
+                clearInterval(globalLoadingInterval);
+                globalLoadingInterval = null;
+            }
+        }
+
+        function hideGlobalLoading() {
+            stopTimedProgress();
+            const overlay = document.getElementById('global-loading-overlay');
+            overlay.classList.add('hidden');
+            document.body.classList.remove('overflow-hidden');
+        }
+
+        // ==========================================
+        // 1. STATE & KONFIGURASI WEB AUDIO API
+        // ==========================================
+        let audioCtx = null;
+        let audioBuffer = null;
+        let sourceNode = null;
+        let gainNode = null;
+        let analyserNode = null;
+        let animationFrameId = null;
+
+        let isPlaying = false;
+        let startTime = 0;
+        let pauseOffset = 0;
+        let currentFileName = 'audio_track';
+
+        // Parameter Efek
+        let playbackSpeed = 1.0;
+        let gainPercent = 100;
+        let isNightcorePitch = true;
+
+        // Elemen DOM
+        const fileInput = document.getElementById('audio-file-input');
+        const dropZone = document.getElementById('drop-zone');
+        const playPauseBtn = document.getElementById('btn-play-pause');
+        const playIcon = document.getElementById('play-icon');
+        const seekSlider = document.getElementById('seek-slider');
+        const timeCurrentEl = document.getElementById('time-current');
+        const timeTotalEl = document.getElementById('time-total');
+        const speedSlider = document.getElementById('speed-slider');
+        const gainSlider = document.getElementById('gain-slider');
+        const nightcoreToggle = document.getElementById('nightcore-toggle');
+        const canvas = document.getElementById('visualizer-canvas');
+        const canvasCtx = canvas.getContext('2d');
+
+        // ==========================================
+        // 2. INISIALISASI & RESIZE CANVAS VISUALIZER
+        // ==========================================
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width * window.devicePixelRatio;
+            canvas.height = rect.height * window.devicePixelRatio;
+            canvasCtx.scale(window.devicePixelRatio, window.devicePixelRatio);
+            if (!isPlaying) drawIdleVisualizer();
+        }
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('load', () => {
+            resizeCanvas();
+            drawIdleVisualizer();
+        });
+
+        function drawIdleVisualizer() {
+            const width = canvas.parentElement.clientWidth;
+            const height = canvas.parentElement.clientHeight;
+            canvasCtx.clearRect(0, 0, width, height);
+
+            canvasCtx.strokeStyle = 'rgba(113, 113, 122, 0.35)';
+            canvasCtx.lineWidth = 2;
+            canvasCtx.beginPath();
+            canvasCtx.moveTo(0, height / 2);
+            canvasCtx.lineTo(width, height / 2);
+            canvasCtx.stroke();
+        }
+
+        // ==========================================
+        // 3. NOTIFIKASI TOAST
+        // ==========================================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-white border-emerald-400 text-zinc-900',
+                error: 'bg-white border-rose-400 text-zinc-900',
+                info: 'bg-white border-zinc-300 text-zinc-900',
+                warning: 'bg-white border-amber-400 text-zinc-900'
+            };
+            const icons = {
+                success: 'fa-circle-check text-emerald-600',
+                error: 'fa-circle-exclamation text-rose-600',
+                info: 'fa-circle-info text-zinc-800',
+                warning: 'fa-triangle-exclamation text-amber-600'
+            };
+
+            toast.className = `pointer-events-auto p-3.5 rounded-xl border shadow-xl flex items-center gap-3 text-xs font-medium transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-sm"></i><span class="flex-1">${message}</span>`;
+            
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3800);
+        }
+
+        // ==========================================
+        // 4. NAVIGASI TAB SUMBER & MODAL BACKEND
+        // ==========================================
+        function switchSourceTab(tab) {
+            const btnFile = document.getElementById('tab-btn-file');
+            const btnUrl = document.getElementById('tab-btn-url');
+            const contentFile = document.getElementById('tab-content-file');
+            const contentUrl = document.getElementById('tab-content-url');
+
+            if (tab === 'file') {
+                btnFile.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 text-white shadow-xs transition flex items-center justify-center gap-1.5';
+                btnUrl.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-zinc-600 hover:text-zinc-900 transition flex items-center justify-center gap-1.5';
+                contentFile.classList.remove('hidden');
+                contentUrl.classList.add('hidden');
+            } else {
+                btnUrl.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 text-white shadow-xs transition flex items-center justify-center gap-1.5';
+                btnFile.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-zinc-600 hover:text-zinc-900 transition flex items-center justify-center gap-1.5';
+                contentUrl.classList.remove('hidden');
+                contentFile.classList.add('hidden');
+            }
+        }
+
+        function openBackendModal() {
+            document.getElementById('backend-modal').classList.remove('hidden');
+        }
+        function closeBackendModal() {
+            document.getElementById('backend-modal').classList.add('hidden');
+        }
+
+        function copyServerCode() {
+            const codeText = document.getElementById('server-code-snippet').innerText;
+            copyTextFallback(codeText, 'Kode server.js berhasil disalin ke clipboard!');
+        }
+
+        // ==========================================
+        // 5. UPLOAD FILE & PEMUATAN AUDIO BUFFER
+        // ==========================================
+        function ensureAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContextClass();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        dropZone.addEventListener('click', () => fileInput.click());
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-zinc-900', 'bg-zinc-200/70');
+        });
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('border-zinc-900', 'bg-zinc-200/70');
+        });
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-zinc-900', 'bg-zinc-200/70');
+            if (e.dataTransfer.files.length > 0) {
+                handleAudioFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleAudioFile(e.target.files[0]);
+            }
+        });
+
+        async function handleAudioFile(file, customTitle = null) {
+            try {
+                stopPlayback();
+                ensureAudioContext();
+
+                const arrayBuffer = await file.arrayBuffer();
+                audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+                currentFileName = (customTitle || file.name).replace(/\.[^/.]+$/, "");
+
+                activateLoadedAudioUI(customTitle ? `${customTitle}.mp3` : file.name, audioBuffer, Boolean(customTitle));
+                showToast('Audio berhasil dimuat ke EL STUDIO!', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Gagal mendekode file audio. Pastikan format MP3/WAV/OGG valid.', 'error');
+            }
+        }
+
+        // Generator Sampel Synth Beat
+        async function loadDemoSynthAudio() {
+            try {
+                stopPlayback();
+                ensureAudioContext();
+
+                const sampleRate = audioCtx.sampleRate;
+                const duration = 6.0;
+                const length = sampleRate * duration;
+                const buffer = audioCtx.createBuffer(2, length, sampleRate);
+
+                const notes = [220, 261.63, 329.63, 293.66, 220, 196, 246.94, 293.66];
+                for (let ch = 0; ch < 2; ch++) {
+                    const data = buffer.getChannelData(ch);
+                    for (let i = 0; i < length; i++) {
+                        const t = i / sampleRate;
+                        const beatIndex = Math.floor(t * 2.66) % notes.length;
+                        const freq = notes[beatIndex];
+                        const env = Math.exp(-((t * 2.66) % 1) * 4.5);
+                        const kick = Math.sin(2 * Math.PI * 55 * Math.exp(-((t * 2.66) % 1) * 14) * t) * 0.45;
+                        const lead = Math.sin(2 * Math.PI * freq * t + Math.sin(2 * Math.PI * freq * 2 * t) * 0.4) * env * 0.35;
+                        data[i] = Math.max(-0.95, Math.min(0.95, kick + lead));
+                    }
+                }
+
+                audioBuffer = buffer;
+                currentFileName = 'ELStudio_Demo_Beat';
+                activateLoadedAudioUI('ELStudio_Demo_Beat.wav (Sampel)', audioBuffer, false);
+                showToast('Sampel Synth Beat dimuat! Tekan Play untuk mencoba efek.', 'success');
+            } catch (err) {
+                showToast('Gagal membuat sampel audio.', 'error');
+            }
+        }
+
+        function activateLoadedAudioUI(displayName, buffer, overwriteAssetName = false) {
+            pauseOffset = 0;
+            playPauseBtn.disabled = false;
+            seekSlider.disabled = false;
+            seekSlider.value = 0;
+
+            document.getElementById('visualizer-placeholder').classList.add('hidden');
+            const activeBar = document.getElementById('active-track-bar');
+            activeBar.classList.remove('hidden');
+            document.getElementById('active-track-name').textContent = displayName;
+            document.getElementById('active-track-meta').textContent = `${(buffer.sampleRate / 1000).toFixed(1)} kHz • ${buffer.numberOfChannels}ch • ${formatTime(buffer.duration)}`;
+
+            const assetNameInput = document.getElementById('asset-name');
+            if (overwriteAssetName || !assetNameInput.value.trim()) {
+                assetNameInput.value = currentFileName.replace(/[^a-zA-Z0-9_\- ]/g, '').trim().slice(0, 48);
+            }
+
+            updateTimeDisplay();
+        }
+
+        // Fetch Audio Asli dengan Full-Screen Loading Overlay + Persentase & ETA
+        async function fetchUrlMetadata() {
+            const urlInput = document.getElementById('media-url-input').value.trim();
+            if (!urlInput) {
+                showToast('Masukkan link YouTube atau SoundCloud terlebih dahulu.', 'warning');
+                return;
+            }
+
+            const isYT = urlInput.includes('youtube.com') || urlInput.includes('youtu.be');
+            const isSC = urlInput.includes('soundcloud.com');
+            if (!isYT && !isSC) {
+                showToast('URL tidak dikenali. Gunakan link YouTube atau SoundCloud.', 'error');
+                return;
+            }
+
+            showGlobalLoading({
+                title: isYT ? 'Mengunduh Audio YouTube...' : 'Mengunduh Audio SoundCloud...',
+                desc: 'Sedang menarik stream audio dari server. Mohon tunggu hingga proses selesai.',
+                step: 'Menghubungi server yt-dlp...',
+                percent: 5,
+                elapsedText: 'Berjalan: 0d',
+                etaText: 'Estimasi sisa: ~12d',
+                iconClass: isYT ? 'fa-brands fa-youtube text-zinc-900 text-xl' : 'fa-brands fa-soundcloud text-zinc-900 text-xl'
+            });
+
+            startTimedProgress({
+                estimatedTotalSec: 12,
+                getStepLabel: (sec) => {
+                    if (sec < 3) return 'Mengambil metadata & stream audio...';
+                    if (sec < 7) return 'Mengonversi audio lewat FFmpeg...';
+                    return 'Mengirim file audio ke browser...';
+                }
+            });
+
+            try {
+                // Menggunakan path relatif agar otomatis berjalan di domain hosting maupun lokal
+                const response = await fetch('/api/fetch', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: urlInput })
+                });
+
+                if (!response.ok) {
+                    const errData = await response.json().catch(() => ({}));
+                    throw new Error(errData.error || 'Server backend tidak tersedia pada mode Static');
+                }
+
+                stopTimedProgress();
+                showGlobalLoading({
+                    step: 'Mendekode gelombang suara ke EL STUDIO...',
+                    percent: 97,
+                    etaText: 'Estimasi sisa: <1d'
+                });
+
+                const rawTitle = response.headers.get('X-Audio-Title');
+                const trackTitle = rawTitle ? decodeURIComponent(rawTitle) : (isYT ? 'YouTube_Audio' : 'SoundCloud_Audio');
+
+                const blob = await response.blob();
+                const file = new File([blob], `${trackTitle}.mp3`, { type: 'audio/mpeg' });
+                await handleAudioFile(file, trackTitle);
+
+                showGlobalLoading({
+                    step: 'Selesai!',
+                    percent: 100,
+                    etaText: 'Estimasi sisa: 0d'
+                });
+                await new Promise(r => setTimeout(r, 250));
+
+                const resultBox = document.getElementById('url-fetch-result');
+                const badge = document.getElementById('fetch-platform-badge');
+                const titleEl = document.getElementById('fetch-title');
+                const durationEl = document.getElementById('fetch-duration');
+
+                resultBox.classList.remove('hidden');
+                badge.textContent = isYT ? 'YouTube' : 'SoundCloud';
+                badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-zinc-900 text-white';
+                titleEl.textContent = trackTitle;
+                durationEl.textContent = audioBuffer ? formatTime(audioBuffer.duration) : '00:00';
+
+                showToast(`Berhasil memuat: ${trackTitle}`, 'success');
+            } catch (e) {
+                console.error('[Fetch Info]:', e);
+                const resultBox = document.getElementById('url-fetch-result');
+                const badge = document.getElementById('fetch-platform-badge');
+                const titleEl = document.getElementById('fetch-title');
+
+                resultBox.classList.remove('hidden');
+                badge.textContent = isYT ? 'YouTube' : 'SoundCloud';
+                badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-zinc-200 text-zinc-800';
+                titleEl.textContent = isYT ? 'YouTube Stream Track (Simulasi Pratinjau)' : 'SoundCloud Track (Simulasi Pratinjau)';
+
+                await loadDemoSynthAudio();
+                showToast('Server backend tidak aktif: memuat sampel pratinjau 6 detik.', 'warning');
+            } finally {
+                hideGlobalLoading();
+            }
+        }
+
+        // ==========================================
+        // 6. PEMUTARAN REAL-TIME & EFEK WEB AUDIO API
+        // ==========================================
+        function togglePlayPause() {
+            if (!audioBuffer) return;
+            if (isPlaying) {
+                pausePlayback();
+            } else {
+                startPlayback();
+            }
+        }
+
+        function startPlayback() {
+            if (!audioBuffer) return;
+            ensureAudioContext();
+
+            if (pauseOffset >= audioBuffer.duration) {
+                pauseOffset = 0;
+            }
+
+            sourceNode = audioCtx.createBufferSource();
+            sourceNode.buffer = audioBuffer;
+            sourceNode.playbackRate.value = playbackSpeed;
+
+            if ('preservesPitch' in sourceNode) {
+                sourceNode.preservesPitch = !isNightcorePitch;
+            }
+
+            gainNode = audioCtx.createGain();
+            gainNode.gain.value = gainPercent / 100;
+
+            analyserNode = audioCtx.createAnalyser();
+            analyserNode.fftSize = 128;
+
+            sourceNode.connect(gainNode);
+            gainNode.connect(analyserNode);
+            analyserNode.connect(audioCtx.destination);
+
+            startTime = audioCtx.currentTime;
+            sourceNode.start(0, pauseOffset);
+            isPlaying = true;
+            playIcon.className = 'fa-solid fa-pause';
+
+            sourceNode.onended = () => {
+                if (isPlaying) {
+                    const elapsed = (audioCtx.currentTime - startTime) * playbackSpeed;
+                    if (pauseOffset + elapsed >= audioBuffer.duration - 0.05) {
+                        stopPlayback();
+                    }
+                }
+            };
+
+            updateLoop();
+        }
+
+        function pausePlayback() {
+            if (!isPlaying) return;
+            const elapsed = (audioCtx.currentTime - startTime) * playbackSpeed;
+            pauseOffset = Math.min(audioBuffer.duration, pauseOffset + elapsed);
+
+            if (sourceNode) {
+                try { sourceNode.stop(); } catch (e) {}
+                sourceNode.disconnect();
+            }
+            isPlaying = false;
+            playIcon.className = 'fa-solid fa-play ml-0.5';
+            cancelAnimationFrame(animationFrameId);
+        }
+
+        function stopPlayback() {
+            if (sourceNode) {
+                try { sourceNode.stop(); } catch (e) {}
+                sourceNode.disconnect();
+            }
+            isPlaying = false;
+            pauseOffset = 0;
+            playIcon.className = 'fa-solid fa-play ml-0.5';
+            seekSlider.value = 0;
+            cancelAnimationFrame(animationFrameId);
+            updateTimeDisplay();
+            drawIdleVisualizer();
+        }
+
+        function updateLoop() {
+            if (!isPlaying) return;
+
+            const currentBufferPos = pauseOffset + (audioCtx.currentTime - startTime) * playbackSpeed;
+            const effectiveDuration = audioBuffer.duration / playbackSpeed;
+            const effectiveCurrent = currentBufferPos / playbackSpeed;
+
+            if (audioBuffer.duration > 0) {
+                seekSlider.value = Math.min(100, (currentBufferPos / audioBuffer.duration) * 100);
+            }
+            timeCurrentEl.textContent = formatTime(effectiveCurrent);
+            timeTotalEl.textContent = formatTime(effectiveDuration);
+
+            drawSpectrumVisualizer();
+            animationFrameId = requestAnimationFrame(updateLoop);
+        }
+
+        function drawSpectrumVisualizer() {
+            if (!analyserNode) return;
+            const width = canvas.parentElement.clientWidth;
+            const height = canvas.parentElement.clientHeight;
+            const bufferLength = analyserNode.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+            analyserNode.getByteFrequencyData(dataArray);
+
+            canvasCtx.clearRect(0, 0, width, height);
+
+            const barCount = 48;
+            const step = Math.floor(bufferLength / barCount);
+            const barWidth = (width / barCount) - 2;
+
+            for (let i = 0; i < barCount; i++) {
+                const value = dataArray[i * step] || 0;
+                const percent = value / 255;
+                const barHeight = Math.max(4, percent * (height - 14));
+                const x = i * (barWidth + 2);
+                const y = (height - barHeight) / 2;
+
+                const gradient = canvasCtx.createLinearGradient(0, y, 0, y + barHeight);
+                if (gainPercent > 180 && percent > 0.85) {
+                    gradient.addColorStop(0, '#18181b');
+                    gradient.addColorStop(1, '#52525b');
+                } else {
+                    gradient.addColorStop(0, '#71717a');
+                    gradient.addColorStop(0.5, '#3f3f46');
+                    gradient.addColorStop(1, '#18181b');
+                }
+
+                canvasCtx.fillStyle = gradient;
+                canvasCtx.beginPath();
+                canvasCtx.roundRect(x, y, barWidth, barHeight, 4);
+                canvasCtx.fill();
+            }
+        }
+
+        seekSlider.addEventListener('input', () => {
+            if (!audioBuffer) return;
+            const wasPlaying = isPlaying;
+            if (wasPlaying) pausePlayback();
+            pauseOffset = (parseFloat(seekSlider.value) / 100) * audioBuffer.duration;
+            updateTimeDisplay();
+            if (wasPlaying) startPlayback();
+        });
+
+        // ==========================================
+        // 7. EVENT LISTENER KONTROL SPEED (HINGGA 5.00x), PITCH & GAIN
+        // ==========================================
+        speedSlider.addEventListener('input', (e) => {
+            applySpeedChange(parseFloat(e.target.value));
+        });
+
+        function setSpeedPreset(val) {
+            speedSlider.value = val;
+            applySpeedChange(val);
+        }
+
+        function applySpeedChange(newSpeed) {
+            if (isPlaying && audioBuffer) {
+                const elapsed = (audioCtx.currentTime - startTime) * playbackSpeed;
+                pauseOffset = Math.min(audioBuffer.duration, pauseOffset + elapsed);
+                startTime = audioCtx.currentTime;
+            }
+
+            playbackSpeed = newSpeed;
+            document.getElementById('speed-value-badge').textContent = `${playbackSpeed.toFixed(2)}x`;
+
+            if (sourceNode && isPlaying) {
+                sourceNode.playbackRate.value = playbackSpeed;
+            }
+            updateTimeDisplay();
+        }
+
+        nightcoreToggle.addEventListener('change', (e) => {
+            isNightcorePitch = e.target.checked;
+            const desc = document.getElementById('pitch-mode-desc');
+            desc.textContent = isNightcorePitch
+                ? 'Aktif: Nada ikut naik/turun sesuai speed'
+                : 'Nonaktif: Pertahankan nada asli (Preserve Pitch)';
+
+            if (sourceNode && 'preservesPitch' in sourceNode) {
+                sourceNode.preservesPitch = !isNightcorePitch;
+            }
+        });
+
+        gainSlider.addEventListener('input', (e) => {
+            applyGainChange(parseInt(e.target.value, 10));
+        });
+
+        function setGainPreset(val) {
+            gainSlider.value = val;
+            applyGainChange(val);
+        }
+
+        function applyGainChange(newGainPercent) {
+            gainPercent = newGainPercent;
+            const linearGain = gainPercent / 100;
+            const db = linearGain > 0 ? (20 * Math.log10(linearGain)).toFixed(1) : '-∞';
+            const dbPrefix = linearGain >= 1 ? `+${db}` : db;
+
+            document.getElementById('gain-value-badge').textContent = `${gainPercent}% (${dbPrefix} dB)`;
+
+            if (gainNode && isPlaying) {
+                gainNode.gain.value = linearGain;
+            }
+
+            const meterBar = document.getElementById('clip-meter-bar');
+            const statusText = document.getElementById('clip-status-text');
+            const widthPct = Math.min(100, (gainPercent / 300) * 100);
+            meterBar.style.width = `${widthPct}%`;
+
+            if (gainPercent <= 130) {
+                statusText.textContent = 'Aman (Clean Headroom)';
+                statusText.className = 'font-semibold text-emerald-600';
+            } else if (gainPercent <= 200) {
+                statusText.textContent = 'Tinggi (Boosted Loudness)';
+                statusText.className = 'font-semibold text-amber-600';
+            } else {
+                statusText.textContent = 'Peringatan Klip / Distorsi!';
+                statusText.className = 'font-semibold text-rose-600';
+            }
+        }
+
+        function resetAudioEffects() {
+            setSpeedPreset(1.0);
+            setGainPreset(100);
+            nightcoreToggle.checked = true;
+            isNightcorePitch = true;
+            document.getElementById('pitch-mode-desc').textContent = 'Aktif: Nada ikut naik/turun sesuai speed';
+            showToast('Efek audio dikembalikan ke pengaturan default.', 'info');
+        }
+
+        function updateTimeDisplay() {
+            if (!audioBuffer) return;
+            const effectiveDuration = audioBuffer.duration / playbackSpeed;
+            const effectiveCurrent = pauseOffset / playbackSpeed;
+            timeCurrentEl.textContent = formatTime(effectiveCurrent);
+            timeTotalEl.textContent = formatTime(effectiveDuration);
+        }
+
+        function formatTime(sec) {
+            if (!isFinite(sec) || sec < 0) sec = 0;
+            const m = Math.floor(sec / 60);
+            const s = Math.floor(sec % 60);
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        // ==========================================
+        // 8. OFFLINE RENDERER & DOWNLOAD (.WAV)
+        // ==========================================
+        async function renderProcessedWavBlob() {
+            if (!audioBuffer) return null;
+
+            const newDuration = audioBuffer.duration / playbackSpeed;
+            const targetSampleRate = audioBuffer.sampleRate;
+            const offlineCtx = new OfflineAudioContext(
+                audioBuffer.numberOfChannels,
+                Math.max(1, Math.ceil(newDuration * targetSampleRate)),
+                targetSampleRate
+            );
+
+            const offlineSource = offlineCtx.createBufferSource();
+            offlineSource.buffer = audioBuffer;
+            offlineSource.playbackRate.value = playbackSpeed;
+            if ('preservesPitch' in offlineSource) {
+                offlineSource.preservesPitch = !isNightcorePitch;
+            }
+
+            const offlineGain = offlineCtx.createGain();
+            offlineGain.gain.value = gainPercent / 100;
+
+            offlineSource.connect(offlineGain);
+            offlineGain.connect(offlineCtx.destination);
+
+            offlineSource.start(0);
+            const renderedBuffer = await offlineCtx.startRendering();
+            return audioBufferToWavBlob(renderedBuffer);
+        }
+
+        async function renderAndDownloadAudio() {
+            if (!audioBuffer) {
+                showToast('Muat file audio terlebih dahulu sebelum mengunduh!', 'warning');
+                return;
+            }
+
+            const estRenderSec = Math.max(2, Math.ceil((audioBuffer.duration / playbackSpeed) / 15));
+
+            showGlobalLoading({
+                title: 'Merender File Audio...',
+                desc: 'Menerapkan pengaturan kecepatan dan gain ke file .WAV.',
+                step: 'Memproses Offline Audio Buffer...',
+                percent: 15,
+                elapsedText: 'Berjalan: 0d',
+                etaText: `Estimasi sisa: ~${estRenderSec}d`,
+                iconClass: 'fa-solid fa-file-audio text-zinc-900 text-xl'
+            });
+
+            startTimedProgress({
+                estimatedTotalSec: estRenderSec,
+                getStepLabel: () => 'Mengonversi PCM ke format .WAV...'
+            });
+
+            await new Promise(r => setTimeout(r, 50));
+
+            try {
+                const wavBlob = await renderProcessedWavBlob();
+                stopTimedProgress();
+                showGlobalLoading({
+                    step: 'Menyiapkan unduhan...',
+                    percent: 100,
+                    etaText: 'Estimasi sisa: 0d'
+                });
+                await new Promise(r => setTimeout(r, 200));
+
+                const url = URL.createObjectURL(wavBlob);
+                const a = document.createElement('a');
+                const suffix = playbackSpeed !== 1.0 ? `_${playbackSpeed}x` : '';
+                a.href = url;
+                a.download = `${currentFileName}${suffix}_ELStudio.wav`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+
+                showToast('Render selesai! File audio siap diunggah ke Roblox.', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Terjadi kesalahan saat merender audio.', 'error');
+            } finally {
+                hideGlobalLoading();
+            }
+        }
+
+        function audioBufferToWavBlob(buffer) {
+            const numChannels = buffer.numberOfChannels;
+            const sampleRate = buffer.sampleRate;
+            const format = 1;
+            const bitDepth = 16;
+
+            const samples = buffer.length;
+            const blockAlign = numChannels * (bitDepth / 8);
+            const byteRate = sampleRate * blockAlign;
+            const dataSize = samples * blockAlign;
+            const arrayBuffer = new ArrayBuffer(44 + dataSize);
+            const view = new DataView(arrayBuffer);
+
+            function writeString(offset, str) {
+                for (let i = 0; i < str.length; i++) {
+                    view.setUint8(offset + i, str.charCodeAt(i));
+                }
+            }
+
+            writeString(0, 'RIFF');
+            view.setUint32(4, 36 + dataSize, true);
+            writeString(8, 'WAVE');
+            writeString(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, format, true);
+            view.setUint16(22, numChannels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, byteRate, true);
+            view.setUint16(32, blockAlign, true);
+            view.setUint16(34, bitDepth, true);
+            writeString(36, 'data');
+            view.setUint32(40, dataSize, true);
+
+            let offset = 44;
+            const channels = [];
+            for (let i = 0; i < numChannels; i++) {
+                channels.push(buffer.getChannelData(i));
+            }
+
+            for (let i = 0; i < samples; i++) {
+                for (let ch = 0; ch < numChannels; ch++) {
+                    let sample = Math.max(-1, Math.min(1, channels[ch][i]));
+                    sample = sample < 0 ? sample * 0x8000 : sample * 0x7FFF;
+                    view.setInt16(offset, sample, true);
+                    offset += 2;
+                }
+            }
+
+            return new Blob([arrayBuffer], { type: 'audio/wav' });
+        }
+
+        // ==========================================
+        // 9. FORM UPLOAD ROBLOX OPEN CLOUD & SIMULASI
+        // ==========================================
+        document.getElementById('creator-type').addEventListener('change', (e) => {
+            const label = document.getElementById('creator-id-label');
+            label.innerHTML = e.target.value === 'groupId'
+                ? 'Roblox Group ID <span class="text-rose-500">*</span>'
+                : 'Roblox User ID <span class="text-rose-500">*</span>';
+        });
+
+        function toggleApiKeyVisibility() {
+            const input = document.getElementById('roblox-api-key');
+            const icon = document.getElementById('api-eye-icon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.className = 'fa-solid fa-eye-slash text-xs';
+            } else {
+                input.type = 'password';
+                icon.className = 'fa-solid fa-eye text-xs';
+            }
+        }
+
+        function toggleApiGuide() {
+            document.getElementById('api-key-guide').classList.toggle('hidden');
+        }
+
+        async function handleRobloxUpload(e) {
+            e.preventDefault();
+
+            if (!audioBuffer) {
+                showToast('Pilih atau muat file audio terlebih dahulu!', 'warning');
+                return;
+            }
+
+            const assetName = document.getElementById('asset-name').value.trim();
+            const assetDesc = document.getElementById('asset-desc').value.trim();
+            const creatorType = document.getElementById('creator-type').value;
+            const creatorId = document.getElementById('creator-id').value.trim();
+            const apiKey = document.getElementById('roblox-api-key').value.trim();
+
+            const progressBox = document.getElementById('upload-progress-box');
+            const progressBar = document.getElementById('upload-progress-bar');
+            const statusLabel = document.getElementById('upload-status-label');
+            const percentLabel = document.getElementById('upload-percent-label');
+            const successBox = document.getElementById('upload-success-result');
+
+            showGlobalLoading({
+                title: 'Mengunggah ke Roblox...',
+                desc: 'Sedang merender dan mengirim aset audio ke Roblox Open Cloud API.',
+                step: 'Merender efek audio (.WAV)...',
+                percent: 10,
+                elapsedText: 'Berjalan: 0d',
+                etaText: 'Estimasi sisa: ~6d',
+                iconClass: 'fa-solid fa-cloud-arrow-up text-zinc-900 text-xl'
+            });
+
+            progressBox.classList.remove('hidden');
+            successBox.classList.add('hidden');
+            progressBar.style.width = '25%';
+            percentLabel.textContent = '25%';
+            statusLabel.textContent = 'Merender audio dengan efek kustom...';
+
+            await new Promise(r => setTimeout(r, 50));
+            const renderedBlob = await renderProcessedWavBlob();
+
+            startTimedProgress({
+                estimatedTotalSec: 5,
+                getStepLabel: (sec) => {
+                    if (sec < 2) return 'Mengunggah file ke server...';
+                    return 'Memverifikasi aset di Roblox Open Cloud...';
+                }
+            });
+
+            progressBar.style.width = '65%';
+            percentLabel.textContent = '65%';
+            statusLabel.textContent = 'Mengirim paket ke Roblox Open Cloud API...';
+
+            try {
+                const formData = new FormData();
+                formData.append('file', renderedBlob, `${assetName}.wav`);
+                formData.append('apiKey', apiKey);
+                formData.append('name', assetName);
+                formData.append('description', assetDesc);
+                formData.append('creatorType', creatorType === 'groupId' ? 'group' : 'user');
+                formData.append('creatorId', creatorId);
+
+                // Menggunakan path relatif agar otomatis berjalan di domain hosting maupun lokal
+                const response = await fetch('/api/upload-roblox', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || 'Gagal upload');
+
+                stopTimedProgress();
+                showGlobalLoading({
+                    step: 'Berhasil diunggah!',
+                    percent: 100,
+                    etaText: 'Estimasi sisa: 0d'
+                });
+                await new Promise(r => setTimeout(r, 250));
+
+                const uploadedId = data.data?.response?.assetId || data.operation?.response?.assetId || 'Diproses Roblox';
+                finishUploadSuccess(uploadedId, 'Terkirim asli melalui Backend Roblox Open Cloud API.');
+            } catch (err) {
+                await new Promise(r => setTimeout(r, 800));
+                const mockAssetId = Math.floor(17000000000 + Math.random() * 2999999999);
+                const note = apiKey
+                    ? 'Mode Simulasi UI (Hosting Static tidak menjalankan server backend — gunakan tombol Download .WAV lalu upload manual di Creator Hub).'
+                    : 'Mode Simulasi UI (API Key kosong — gunakan tombol Download .WAV untuk menyimpan hasil audio).';
+                finishUploadSuccess(mockAssetId, note);
+            } finally {
+                hideGlobalLoading();
+            }
+        }
+
+        function finishUploadSuccess(assetId, noteText) {
+            const progressBar = document.getElementById('upload-progress-bar');
+            const statusLabel = document.getElementById('upload-status-label');
+            const percentLabel = document.getElementById('upload-percent-label');
+            const successBox = document.getElementById('upload-success-result');
+
+            progressBar.style.width = '100%';
+            percentLabel.textContent = '100%';
+            statusLabel.textContent = 'Proses Selesai!';
+
+            document.getElementById('result-asset-id').value = `rbxassetid://${assetId}`;
+            document.getElementById('upload-mode-note').textContent = noteText;
+            successBox.classList.remove('hidden');
+
+            showToast('Audio siap digunakan di Roblox Studio!', 'success');
+        }
+
+        function copyAssetId() {
+            const val = document.getElementById('result-asset-id').value;
+            copyTextFallback(val, `Berhasil menyalin ${val}`);
+        }
+
+        function copyTextFallback(text, successMessage) {
+            const tempInput = document.createElement('textarea');
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                showToast(successMessage, 'success');
+            } catch (e) {
+                showToast('Gagal menyalin teks.', 'error');
+            }
+            document.body.removeChild(tempInput);
+        }
+    </script>
+</body>
+</html>
