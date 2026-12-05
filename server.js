@@ -28,25 +28,32 @@ app.post('/api/fetch', (req, res) => {
   console.log('[FETCH] Memproses URL:', url);
   const fileId = `audio_${Date.now()}`;
   const outputTemplate = path.join(__dirname, 'temp', `${fileId}.%(ext)s`);
+  const cookiesPath = path.join(__dirname, 'cookies.txt');
 
   const args = [
     '--no-playlist',
     '--max-filesize', '20M',
-    '--extractor-args', 'youtube:player_client=android,web',
+    '--js-runtimes', 'node',
     '-f', 'bestaudio[ext=m4a]/bestaudio',
     '-x',
     '--audio-format', 'mp3',
     '--audio-quality', '128K',
     '--print', 'after_move:title',
-    '-o', outputTemplate,
-    url
+    '-o', outputTemplate
   ];
+
+  // Gunakan cookies.txt jika tersedia di repositori
+  if (fs.existsSync(cookiesPath)) {
+    args.push('--cookies', cookiesPath);
+  }
+
+  args.push(url);
 
   execFile('yt-dlp', args, { timeout: 55000 }, (error, stdout, stderr) => {
     if (error) {
       console.error('[ERROR yt-dlp]:', stderr || error.message);
       return res.status(500).json({
-        error: 'YouTube menolak permintaan dari server atau file terlalu besar.'
+        error: 'Gagal mengambil audio YouTube. Perbarui cookies.txt jika sesi kedaluwarsa.'
       });
     }
 
