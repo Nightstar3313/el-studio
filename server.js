@@ -8,7 +8,10 @@ const fs = require('fs');
 const path = require('path');
 
 const app = express();
-const upload = multer({ dest: 'uploads/' });
+const upload = multer({
+  dest: 'uploads/',
+  limits: { fileSize: 20 * 1024 * 1024 }
+});
 
 app.use(cors());
 app.use(express.json());
@@ -28,25 +31,30 @@ app.post('/api/fetch', (req, res) => {
 
   const args = [
     '--no-playlist',
+    '--max-filesize', '20M',
+    '--extractor-args', 'youtube:player_client=android,web',
+    '-f', 'bestaudio[ext=m4a]/bestaudio',
     '-x',
     '--audio-format', 'mp3',
+    '--audio-quality', '128K',
     '--print', 'after_move:title',
     '-o', outputTemplate,
     url
   ];
 
-  execFile('yt-dlp', args, (error, stdout, stderr) => {
+  execFile('yt-dlp', args, { timeout: 55000 }, (error, stdout, stderr) => {
     if (error) {
       console.error('[ERROR yt-dlp]:', stderr || error.message);
-      return res.status(500).json({ error: 'Gagal mengunduh audio. Pastikan yt-dlp & ffmpeg terpasang.' });
+      return res.status(500).json({
+        error: 'YouTube menolak permintaan dari server atau file terlalu besar.'
+      });
     }
 
     const title = stdout.trim().split('\n').pop() || 'Audio_Stream';
     const mp3Path = path.join(__dirname, 'temp', `${fileId}.mp3`);
 
     if (!fs.existsSync(mp3Path)) {
-      console.error('[ERROR] File hasil konversi tidak ditemukan:', mp3Path);
-      return res.status(500).json({ error: 'File audio gagal dikonversi oleh FFmpeg.' });
+      return res.status(500).json({ error: 'File audio gagal dikonversi.' });
     }
 
     console.log('[SUKSES] Mengirim audio:', title);
